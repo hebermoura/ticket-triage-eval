@@ -1,0 +1,8 @@
+numpy
+pandas
+scikit-learn
+matplotlib
+tabulate
+pytest
+# optional, only for --llm
+# anthropic
