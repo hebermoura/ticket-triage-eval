@@ -32,3 +32,24 @@ def test_ml_beats_rules_on_held_out():
         return sum(max(p, key=p.get) == r["label"] for p, r in zip(probs, test)) / len(test)
 
     assert acc(ml) > acc(rules)
+
+
+def test_routing_sends_uncertain_tickets_to_a_person():
+    from routing import route
+
+    assert route("late_delivery", 0.95, 0.8) == {"action": "auto", "queue": "delivery_ops", "priority": "high"}
+    assert route("late_delivery", 0.40, 0.8)["action"] == "human_review"
+
+
+def test_routing_evaluation_counts_are_consistent():
+    from routing import evaluate_routing
+
+    y = ["late_delivery", "missing_item", "wrong_item", "account_blocked"]
+    preds = ["late_delivery", "wrong_item", "wrong_item", "coupon_problem"]  # 2nd is a wrong label but the right queue
+    confs = [0.9, 0.9, 0.9, 0.9]
+    r = evaluate_routing(y, preds, confs, 0.8)
+    assert r["summary"]["automated_share"] == 1.0
+    assert r["summary"]["label_accuracy_on_auto"] == 0.5
+    assert r["summary"]["queue_accuracy_on_auto"] == 0.75  # missing_item vs wrong_item share a queue
+    assert r["summary"]["high_priority_misses"] == 1  # account_blocked sent to a low-priority queue
+    assert r["by_reason"].loc["account_blocked", "wrong queue"] == 1
