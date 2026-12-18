@@ -21,6 +21,7 @@ from sklearn.model_selection import train_test_split
 
 from classifiers import MLClassifier, RuleClassifier
 from generate_data import TAXONOMY
+from routing import evaluate_routing
 
 # --- Assumptions (illustrative, replace with your own numbers) -------------------
 COST_HUMAN_REVIEW = 4.50  # R$ per ticket that an agent has to read and route by hand
@@ -104,6 +105,7 @@ def main() -> None:
         )
         best_sweeps[name] = sw
         if name == "tfidf_logreg":
+            routing = evaluate_routing(yt, preds, confs, float(best["threshold"]))
             cm = confusion_matrix(yt, preds, labels=TAXONOMY)
             pd.DataFrame(cm, index=TAXONOMY, columns=TAXONOMY).to_csv(args.out / "confusion_matrix.csv")
             lines += ["## Per-class report (tfidf_logreg)", "", "```", classification_report(yt, preds, labels=TAXONOMY, zero_division=0), "```", ""]
@@ -124,7 +126,35 @@ def main() -> None:
         "- These costs are illustrative. Change them at the top of `src/evaluate.py` and re-run.",
         "",
     ]
+    rs = routing["summary"]
+    lines += [
+        "## Routing at the chosen threshold (tfidf_logreg)",
+        "",
+        f"- Routed automatically: {rs['automated_share']:.1%}. Sent to a person: {rs['human_review_share']:.1%}.",
+        f"- Of the automatic ones, the label is right {rs['label_accuracy_on_auto']:.1%} of the time and the ticket lands in the right queue {rs['queue_accuracy_on_auto']:.1%} of the time "
+        "(higher, because some reasons share a queue, so mixing them up is harmless).",
+        f"- High-priority tickets routed automatically: {rs['high_priority_auto']}. Sent to a lower-priority queue by mistake: {rs['high_priority_misses']}.",
+        "",
+        routing["by_reason"].to_markdown(),
+        "",
+    ]
     (args.out / "report.md").write_text("\n".join(lines), encoding="utf-8")
+
+    br = routing["by_reason"]
+    order = br.sum(axis=1).sort_values().index
+    br = br.loc[order]
+    fig2, ax2 = plt.subplots(figsize=(9, 4.4))
+    left = np.zeros(len(br))
+    for col, color in (("right queue", "#2e86c1"), ("wrong queue", "#c0392b"), ("human review", "#aab7b8")):
+        share = (br[col] / br.sum(axis=1)).to_numpy()
+        ax2.barh(br.index, share * 100, left=left * 100, color=color, label=col)
+        left += share
+    ax2.set_xlabel("% of tickets of that reason")
+    ax2.set_title("What happens to each kind of ticket", loc="left")
+    ax2.legend(ncol=3, loc="lower center", bbox_to_anchor=(0.5, -0.28), frameon=False)
+    ax2.set_xlim(0, 100)
+    fig2.tight_layout()
+    fig2.savefig(args.out / "routing_outcomes.png", dpi=130)
 
     fig, ax = plt.subplots(1, 2, figsize=(11, 4))
     for name, sw in best_sweeps.items():
