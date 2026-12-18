@@ -35,3 +35,20 @@ unexpected_charge       0.88      0.95      0.91        83
 - A wrong automatic route costs R$ 18.00 per ticket.
 - Tickets below the threshold go to a human. The best threshold minimises total cost.
 - These costs are illustrative. Change them at the top of `src/evaluate.py` and re-run.
+
+## Routing at the chosen threshold (tfidf_logreg)
+
+- Routed automatically: 88.3%. Sent to a person: 11.7%.
+- Of the automatic ones, the label is right 97.0% of the time and the ticket lands in the right queue 97.2% of the time (higher, because some reasons share a queue, so mixing them up is harmless).
+- High-priority tickets routed automatically: 362. Sent to a lower-priority queue by mistake: 3.
+
+| true_reason       |   right queue |   wrong queue |   human review |
+|:------------------|--------------:|--------------:|---------------:|
+| account_blocked   |            66 |             3 |             14 |
+| app_issue         |            77 |             3 |              7 |
+| coupon_problem    |            56 |             3 |             14 |
+| late_delivery     |           213 |             4 |             19 |
+| missing_item      |           127 |             3 |             17 |
+| refund_status     |            86 |             1 |             17 |
+| unexpected_charge |            74 |             2 |              7 |
+| wrong_item        |            74 |             3 |             10 |
