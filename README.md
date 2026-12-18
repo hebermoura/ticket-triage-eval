@@ -71,7 +71,7 @@ Its confidence was informative in the way that matters: 183 tickets at 0.95 were
 - **The best threshold depends on the price of a mistake.** The more a wrong route costs compared with a manual one, the higher the threshold should be and the less gets automated. The point is to show that trade-off to whoever owns the budget, using their own numbers.
 - **Before shipping I would add:** a weekly sample reviewed by a person to catch drift, a rule that tickets with two detected problems always go to a person, and a stricter check on money and account access, where a wrong route hurts most.
 
-## Limitations (read before quoting any number)
+## Limitations
 
 - The data comes from templates, so it is easier than real tickets. **Absolute accuracy says nothing about production.** The method is what transfers: measure ambiguity separately, sweep a threshold, price the errors, judge the routing.
 - The keyword rules and the data generator were written by the same person, so the rules baseline is stronger than a real legacy system would be.
