@@ -53,3 +53,18 @@ def test_routing_evaluation_counts_are_consistent():
     assert r["summary"]["queue_accuracy_on_auto"] == 0.75  # missing_item vs wrong_item share a queue
     assert r["summary"]["high_priority_misses"] == 1  # account_blocked sent to a low-priority queue
     assert r["by_reason"].loc["account_blocked", "wrong queue"] == 1
+
+
+def test_file_classifier_scores_labels_written_elsewhere(tmp_path):
+    import json
+
+    from classifiers import FileClassifier
+
+    p = tmp_path / "p.jsonl"
+    p.write_text("\n".join(json.dumps(d) for d in [
+        {"ticket_id": "a", "label": "late_delivery", "confidence": 0.9},
+        {"ticket_id": "b", "label": "not_a_real_label", "confidence": 0.9},
+    ]))
+    probs = FileClassifier(p).bind(["a", "b"]).predict_proba(["x", "y"])
+    assert max(probs[0], key=probs[0].get) == "late_delivery" and abs(sum(probs[0].values()) - 1) < 1e-9
+    assert max(probs[1].values()) < 0.2  # an invalid label never counts as confident

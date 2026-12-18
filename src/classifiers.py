@@ -103,3 +103,35 @@ class LLMClassifier:
 
     def predict_proba(self, texts):
         return [self._one(t) for t in texts]
+
+
+class FileClassifier:
+    """Scores labels someone else already wrote (one JSON line per ticket: ticket_id, label, confidence).
+
+    Lets a classifier that was run outside this code, for example a model working in a chat session, be evaluated with
+    exactly the same metrics, threshold sweep and cost model as the other classifiers. Texts are matched by ticket_id,
+    passed in through `bind`.
+    """
+
+    name = "llm_zero_shot"
+
+    def __init__(self, path):
+        self.by_id = {}
+        for line in Path(path).read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                d = json.loads(line)
+                self.by_id[d["ticket_id"]] = d
+        self.ids = []
+
+    def bind(self, ids):
+        self.ids = list(ids)
+        return self
+
+    def predict_proba(self, texts):
+        out = []
+        for tid in self.ids:
+            d = self.by_id[tid]
+            conf = float(d["confidence"]) if d["label"] in TAXONOMY else 0.0
+            rest = (1 - conf) / (len(TAXONOMY) - 1)
+            out.append({lab: (conf if lab == d["label"] else rest) for lab in TAXONOMY})
+        return out

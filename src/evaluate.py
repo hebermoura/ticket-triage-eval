@@ -58,6 +58,7 @@ def main() -> None:
     ap.add_argument("--out", type=Path, default=Path("results"))
     ap.add_argument("--llm", action="store_true", help="also run the LLM classifier (needs API key)")
     ap.add_argument("--llm-sample", type=int, default=200, help="tickets sent to the LLM")
+    ap.add_argument("--llm-predictions", type=Path, default=None, help="score labels already written to this JSONL file instead of calling an API")
     args = ap.parse_args()
     args.out.mkdir(exist_ok=True)
 
@@ -68,17 +69,24 @@ def main() -> None:
 
     models = {"rules": RuleClassifier(), "tfidf_logreg": MLClassifier().fit(train["text"], train["label"])}
     subset = None
-    if args.llm:
-        from classifiers import LLMClassifier
-
+    if args.llm or args.llm_predictions:
         subset = test.sample(min(args.llm_sample, len(test)), random_state=3)
-        models["llm_zero_shot"] = LLMClassifier()
+        if args.llm_predictions:
+            from classifiers import FileClassifier
+
+            models["llm_zero_shot"] = FileClassifier(args.llm_predictions).bind(subset["ticket_id"])
+        else:
+            from classifiers import LLMClassifier
+
+            models["llm_zero_shot"] = LLMClassifier()
 
     thresholds = np.linspace(0.3, 0.95, 14)
     lines = ["# Evaluation report", "", f"Test tickets: {len(test)} (train: {len(train)}). Synthetic data.", ""]
     summary, best_sweeps = [], {}
-    for name, model in models.items():
-        sub = subset if (name == "llm_zero_shot" and subset is not None) else test
+    runs = [(name, model, subset if (name == "llm_zero_shot" and subset is not None) else test) for name, model in models.items()]
+    if subset is not None:  # the other classifiers on the very same tickets, for a fair comparison
+        runs += [(f"{n}_same_{len(subset)}", models[n], subset) for n in ("rules", "tfidf_logreg")]
+    for name, model, sub in runs:
         probs = model.predict_proba(sub["text"].tolist())
         pairs = [top(p) for p in probs]
         preds = np.array([p[0] for p in pairs])
@@ -103,7 +111,8 @@ def main() -> None:
                 "saving_vs_all_manual": 1 - best["total_cost"] / baseline_cost,
             }
         )
-        best_sweeps[name] = sw
+        if "_same_" not in name:
+            best_sweeps[name] = sw
         if name == "tfidf_logreg":
             routing = evaluate_routing(yt, preds, confs, float(best["threshold"]))
             cm = confusion_matrix(yt, preds, labels=TAXONOMY)
