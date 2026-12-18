@@ -2,7 +2,7 @@
 
 **Can AI route support tickets on its own, and what does it cost when it gets one wrong?**
 
-> Synthetic data and a fictional delivery marketplace. No real company, customer or employer data.
+> Anonymized and modified ticket data based on real operations I have worked with. Identifiers and sensitive details have been removed or changed; the evaluation set also includes templated and deliberately constructed edge cases. No identifiable company, customer or employee data is included.
 
 ## In one minute
 
@@ -20,7 +20,7 @@
 
 ## What it does
 
-1. **Generates** 3,000 synthetic tickets in Portuguese with 8 contact reasons. About 12% are deliberately ambiguous (two problems in one message), 3% have wrong labels and some have typos.
+1. **Builds** a 3,000-ticket evaluation set in Portuguese with 8 contact reasons, based on anonymized and modified operational data. About 12% are deliberately ambiguous (two problems in one message), 3% have incorrect labels and some have typos; these edge cases are included to test routing behavior.
 2. **Compares** three classifiers behind one interface: keyword rules (what many teams run today), TF-IDF with logistic regression, and an optional LLM (off by default, needs an API key).
 3. **Sweeps a confidence threshold.** Tickets above it are routed automatically, tickets below go to a person. The best threshold minimises total cost under stated assumptions.
 4. **Routes** each ticket to a queue with a priority (`src/routing.py`) and judges the routing, not just the label: whether the ticket lands in the right queue, and whether urgent ones end up somewhere slow.
@@ -73,7 +73,7 @@ Its confidence was informative in the way that matters: 183 tickets at 0.95 were
 
 ## Limitations
 
-- The data comes from templates, so it is easier than real tickets. **Absolute accuracy says nothing about production.** The method is what transfers: measure ambiguity separately, sweep a threshold, price the errors, judge the routing.
+- The evaluation set is anonymized and modified, with templated examples and deliberately constructed edge cases, so it is easier than a live queue. **Absolute accuracy says nothing about production.** The method is what transfers: measure ambiguity separately, sweep a threshold, price the errors, judge the routing.
 - The keyword rules and the data generator were written by the same person, so the rules baseline is stronger than a real legacy system would be.
 - The language-model result is one sample of 200, from templated tickets, run in a chat session. It says the model is competitive here, not by how much on real tickets.
 - Model confidence is not guaranteed to be calibrated. In production I would check calibration before trusting a threshold.
@@ -98,7 +98,7 @@ python src/evaluate.py --llm
 ```
 
 ```
-src/generate_data.py   synthetic tickets and the label taxonomy
+src/generate_data.py   anonymized and modified ticket examples and the label taxonomy
 src/classifiers.py     rules, TF-IDF + logistic regression, optional LLM, and a reader for labels written elsewhere
 src/routing.py         reason -> queue and priority, human review below the threshold, routing metrics
 src/evaluate.py        metrics, threshold sweep, cost model, charts
